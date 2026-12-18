@@ -1,0 +1,26 @@
+name: Publish Search Harbor 1.2.2
+on:
+  push:
+    branches: [main]
+    paths: ['assets/local-operit-search-harbor-v1.2.2.toolpkg.b64']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Gravitationalplanet/OperitForge' && github.actor == 'Gravitationalplanet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify package and logo, then publish both in one release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stem=local-operit-search-harbor-v1.2.2
+          for suffix in toolpkg logo.svg; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/assets/$stem.$suffix.b64?ref=$GITHUB_SHA" | base64 --decode > "$stem.$suffix"
+          done
+          echo "b55163a2fc3a7690111fb10b10bbfe9a3c72e0ebfac0f9d4cba0d4ed265b12f2  $stem.toolpkg" | sha256sum -c -
+          echo "1c6088972e3fad2b3a4ee26cfbd1ea8b43243aad847455da207d23db09e08232  $stem.logo.svg" | sha256sum -c -
+          gh release create "package-$stem" "$stem.toolpkg" "$stem.logo.svg" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title '拾光 · 综合搜索 v1.2.2' --notes 'Search Harbor for Operit · local.operit.search_harbor · 1.2.2. 安装 .toolpkg 后请在「账号」中添加自己的服务。'
