@@ -1,4 +1,4 @@
-name: Keep the automated build as a preview for 1.2.2
+name: Reserve the market tag for Operit
 on:
   push:
     branches: [main]
@@ -7,16 +7,25 @@ permissions:
   contents: write
 jobs:
   preview:
-    if: github.repository == 'Gravitationalplanet/OperitForge' && github.actor == 'Gravitationalplanet' && github.event.before == '5ea6aa2654c47784c313e9e443c299519004de5c'
+    if: github.repository == 'Gravitationalplanet/OperitForge' && github.actor == 'Gravitationalplanet' && github.event.before == '86a7e8de7b498ef514afbfe58bbedb0ca42d4333'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PREVIEW: preview-search-harbor-v1.2.2
+      ORIGINAL: package-local-operit-search-harbor-v1.2.2
     steps:
-      - name: Preserve verified assets and reserve the market release name for Operit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify identity of automated release
         run: |
-          set -euo pipefail
-          endpoint="repos/$GITHUB_REPOSITORY/releases/488242148"
-          gh api "$endpoint" | jq -e '.author.login == "github-actions[bot]" and .tag_name == "package-local-operit-search-harbor-v1.2.2" and (.assets|length) == 2 and any(.assets[]; .digest == "sha256:b55163a2fc3a7690111fb10b10bbfe9a3c72e0ebfac0f9d4cba0d4ed265b12f2") and any(.assets[]; .digest == "sha256:1c6088972e3fad2b3a4ee26cfbd1ea8b43243aad847455da207d23db09e08232")'
-          gh api --method PATCH "$endpoint" -f tag_name=preview-search-harbor-v1.2.2 -f target_commitish=5ea6aa2654c47784c313e9e443c299519004de5c -f name='拾光 · 综合搜索 v1.2.2（预发布）' -F prerelease=true --jq '.html_url'
+          gh api "repos/$GH_REPO/releases/tags/$ORIGINAL" > release.json
+          jq -e '.id == 488242148 and .author.login == "github-actions[bot]" and (.assets|length)==2' release.json
+      - name: Confirm both published files
+        run: |
+          gh release download "$ORIGINAL" -p '*.toolpkg' -p '*.svg'
+          echo 'b55163a2fc3a7690111fb10b10bbfe9a3c72e0ebfac0f9d4cba0d4ed265b12f2  local-operit-search-harbor-v1.2.2.toolpkg' | sha256sum -c -
+          echo '1c6088972e3fad2b3a4ee26cfbd1ea8b43243aad847455da207d23db09e08232  local-operit-search-harbor-v1.2.2.logo.svg' | sha256sum -c -
+      - name: Tag the current commit containing the same verified assets
+        run: gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$PREVIEW" -f sha="$GITHUB_SHA" --jq '.ref'
+      - name: Move only this automated release to the preview tag
+        run: gh api --method PATCH "repos/$GH_REPO/releases/488242148" -f tag_name="$PREVIEW" -f name='拾光 · 综合搜索 v1.2.2（预发布）' -F prerelease=true --jq '.html_url'
